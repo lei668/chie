@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Pink Lily Bouquet</title>
+
+<style>
+{
+
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    height: 100vh;
+    overflow: hidden;
+    background: radial-gradient(ellipse at center, #493047, #120e18 80%);
+    animation: bg 6s ease-in-out infinite alternate;
+}
+
+@keyframes bg {
+    from { background-color: #120e18; }
+    to { background-color: #39243b; }
+}
+
+canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+</style>
+</head>
+
+<body>
+<canvas id="bouquet"></canvas>
+
+<script>
+const canvas = document.getElementById("bouquet");
+const ctx = canvas.getContext("2d");
+
+let W, H, scale;
+let particles = [];
+
+function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    scale = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = W * scale;
+    canvas.height = H * scale;
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+    particles = [];
+
+    for (let i = 0; i < 55; i++) {
+        particles.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            size: 2 + Math.random() * 4,
+            speed: .35 + Math.random() * .9,
+            drift: .4 + Math.random() * 1.2,
+            rotation: Math.random() * 6,
+            opacity: .3 + Math.random() * .6
+        });
+    }
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+function petal(x, y, angle, length, width, color1, color2) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    let g = ctx.createLinearGradient(0, 0, 0, -length);
+    g.addColorStop(0, color1);
+    g.addColorStop(.55, color2);
+    g.addColorStop(1, "#fff0f6");
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-width, -length * .28,
+                      -width * .8, -length * .8,
+                      0, -length);
+    ctx.bezierCurveTo(width * .8, -length * .8,
+                      width, -length * .28,
+                      0, 0);
+
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(190,75,125,.35)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(2, -length * .5, 0, -length * .92);
+    ctx.strokeStyle = "rgba(255,255,255,.45)";
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+function lily(x, y, size, rotation, time) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation + Math.sin(time * .0015 + x) * .025);
+
+    // Six outer petals
+    for (let i = 0; i < 6; i++) {
+        petal(0, 0, i * Math.PI / 3,
+              size, size * .32,
+              "#e77cae", "#f8a9cb");
+    }
+
+    // Inner petals
+    for (let i = 0; i < 6; i++) {
+        petal(0, 0, i * Math.PI / 3 + .22,
+              size * .72, size * .22,
+              "#f4a1c5", "#ffe0ed");
+    }
+
+    // Flower center
+    ctx.beginPath();
+    ctx.arc(0, 0, size * .10, 0, Math.PI * 2);
+    ctx.fillStyle = "#e9a53e";
+    ctx.fill();
+
+    // Stamens
+    for (let i = 0; i < 6; i++) {
+        let a = i * Math.PI / 3;
+        let sx = Math.cos(a) * size * .13;
+        let sy = Math.sin(a) * size * .13;
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(sx * 2.1, sy * 2.1);
+        ctx.strokeStyle = "#e5a04b";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(sx * 2.1, sy * 2.1,
+                    size * .055, size * .025,
+                    a, 0, Math.PI * 2);
+        ctx.fillStyle = "#d88a35";
+        ctx.fill();
+    }
+
+    // Pink speckles
+    for (let i = 0; i < 10; i++) {
+        let a = i * 2.4;
+        let r = size * (.22 + (i % 3) * .08);
+
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * r, Math.sin(a) * r,
+                size * .018, 0, Math.PI * 2);
+        ctx.fillStyle = "#c95b91";
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+function leaf(x, y, angle, length, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(length * .65, -length * .6,
+                         length, 0);
+    ctx.quadraticCurveTo(length * .55, length * .25,
+                         0, 0);
+
+    let g = ctx.createLinearGradient(0, 0, length, 0);
+    g.addColorStop(0, "#285d3e");
+    g.addColorStop(1, color);
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(length * .5, -length * .1,
+                         length, 0);
+    ctx.strokeStyle = "#a5c48b";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.restore();
+}
+
+// Falling petals and glowing particles
+function drawEffects(time) {
+    particles.forEach(p => {
+        p.y += p.speed;
+        p.x += Math.sin(time * .001 + p.rotation) * p.drift;
+
+        if (p.y > H + 20) {
+            p.y = -20;
+            p.x = Math.random() * W;
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation + time * .0005);
+
+        ctx.globalAlpha = p.opacity;
+        ctx.fillStyle = "#ffc1dc";
+        ctx.shadowColor = "#ff83ba";
+        ctx.shadowBlur = 15;
+
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 1.8,
+                    0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    });
+
+    // Sparkles
+    for (let i = 0; i < 18; i++) {
+        const x = (i * 97 + 40) % W;
+        const y = (i * 137 + time * .025) % H;
+        const glow = .25 + (Math.sin(time * .003 + i) + 1) * .35;
+
+        ctx.save();
+        ctx.globalAlpha = glow;
+        ctx.fillStyle = "#fff0f7";
+        ctx.shadowColor = "#ff8fc2";
+        ctx.shadowBlur = 18;
+
+        ctx.beginPath();
+        ctx.arc(x, y, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+}
+
+function draw(time) {
+    ctx.clearRect(0, 0, W, H);
+
+    // Effects behind bouquet
+    drawEffects(time);
+
+    const cx = W / 2;
+    const cy = H / 2;
+
+    const s = Math.min(W / 390, H / 700, 1.15);
+
+    ctx.save();
+    ctx.translate(cx, cy + 20 * s);
+    ctx.scale(s, s);
+
+    const flowers = [
+        [-100, -170, 52, -.35],
+        [-48, -230, 59, -.12],
+        [15, -245, 62, .08],
+        [88, -190, 54, .32],
+        [-125, -95, 46, -.5],
+        [120, -100, 48, .45],
+        [0, -135, 54, 0]
+    ];
+
+    // Stems
+    ctx.lineCap = "round";
+
+    flowers.forEach((f, i) => {
+        ctx.beginPath();
+        ctx.moveTo(0, 145);
+        ctx.quadraticCurveTo(f[0] * .5, -5, f[0], f[1]);
+        ctx.strokeStyle = "#42764d";
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        leaf(f[0] * .45, 35 - i * 8,
+             i % 2 ? -.7 : 3.8, 65, "#76a56c");
+    });
+
+    // Extra leaves
+    leaf(-5, 70, -2.5, 115, "#6d9d68");
+    leaf(5, 95, .2, 120, "#4c8155");
+    leaf(-35, 110, 2.8, 85, "#65935f");
+    leaf(40, 115, .4, 95, "#7da66e");
+
+    // Bouquet wrapper
+    ctx.beginPath();
+    ctx.moveTo(-150, -65);
+    ctx.quadraticCurveTo(-120, 45, -78, 175);
+    ctx.lineTo(0, 225);
+    ctx.lineTo(78, 175);
+    ctx.quadraticCurveTo(120, 45, 150, -65);
+    ctx.quadraticCurveTo(0, -15, -150, -65);
+
+    let wrap = ctx.createLinearGradient(-140, 0, 140, 0);
+    wrap.addColorStop(0, "#b95d91");
+    wrap.addColorStop(.25, "#f5b3d0");
+    wrap.addColorStop(.5, "#ffe1ec");
+    wrap.addColorStop(.75, "#ed9fc3");
+    wrap.addColorStop(1, "#a9477b");
+
+    ctx.fillStyle = wrap;
+    ctx.fill();
+    ctx.strokeStyle = "#f9c9dc";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Wrapper folds
+    for (let i = -2; i <= 2; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 25, -30);
+        ctx.quadraticCurveTo(i * 35, 80, i * 28, 180);
+        ctx.strokeStyle = "rgba(255,255,255,.4)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    // Lilies
+    flowers.forEach(f => {
+        lily(f[0], f[1], f[2], f[3], time);
+    });
+
+    // Ribbon band
+    ctx.beginPath();
+    ctx.moveTo(-35, 160);
+    ctx.quadraticCurveTo(0, 175, 35, 160);
+    ctx.lineTo(28, 190);
+    ctx.quadraticCurveTo(0, 200, -28, 190);
+    ctx.closePath();
+    ctx.fillStyle = "#b7447e";
+    ctx.fill();
+
+    // Ribbon bow
+    ctx.beginPath();
+    ctx.ellipse(-30, 182, 33, 18, -.35, 0, Math.PI * 2);
+    ctx.ellipse(30, 182, 33, 18, .35, 0, Math.PI * 2);
+    ctx.fillStyle = "#f18bb8";
+    ctx.fill();
+    ctx.strokeStyle = "#ffd2e4";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 182, 13, 0, Math.PI * 2);
+    ctx.fillStyle = "#f8b1ce";
+    ctx.fill();
+    ctx.stroke();
+
+    // Ribbon tails
+    ctx.beginPath();
+    ctx.moveTo(-8, 190);
+    ctx.lineTo(-48, 250);
+    ctx.lineTo(-5, 232);
+    ctx.closePath();
+
+    ctx.moveTo(8, 190);
+    ctx.lineTo(48, 250);
+    ctx.lineTo(5, 232);
+    ctx.closePath();
+
+    ctx.fillStyle = "#d96b9d";
+    ctx.fill();
+
+    ctx.restore();
+
+    requestAnimationFrame(draw);
+}
+
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
